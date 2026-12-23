@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /people/{id} {
+      // UID مدیرها را داخل این آرایه بگذارید
+      function admin() { return request.auth.uid in []; }
+      function valid() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['telegramId','ownerUid','firstName','lastName','username','photo','city','county','province','createdAt','updatedAt'])
+          && d.telegramId == id
+          && d.firstName is string && d.firstName.size() > 0 && d.firstName.size() <= 64
+          && d.lastName is string && d.lastName.size() <= 64
+          && d.username is string && d.username.size() <= 64
+          && d.photo is string && d.photo.size() <= 500
+          && d.city is string && d.city.size() > 0 && d.city.size() <= 60
+          && d.county is string && d.county.size() <= 60
+          && d.province is string && d.province.size() > 0 && d.province.size() <= 60
+          && d.updatedAt == request.time;
+      }
+      allow read: if request.auth != null;
+      allow create: if request.auth != null && valid()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if request.auth != null && valid()
+        && (resource.data.ownerUid == request.auth.uid || admin())
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if request.auth != null && admin();
+    }
+  }
+}
